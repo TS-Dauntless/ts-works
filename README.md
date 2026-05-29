@@ -48,17 +48,22 @@ ts-works/
 
 ## 🧑‍🔬 Want to Contribute?
 
-You're brave. We like that.
+**Short answer:** No. But also, kind of yes?
 
-1. Fork this repo
-2. Pick a folder (or create a new `lab-rats/` experiment)
-3. Make something cool, weird, or both
-4. Open a PR with a description that makes us laugh
+This is a **personal hobby repo**. I don't accept Pull Requests or merge external contributions. This is my digital garden and I'm the only one with the watering can. 🌱
 
-**Ground rules:**
-- Keep it fun, keep it clean
-- If it breaks production, you owe the maintainer a coffee ☕
-- Commit messages should tell a story (no `"fix stuff"` allowed)
+**But wait — it's open source!** Here's what you *can* do:
+
+- 🍴 **Fork it** — take the code, make it yours, go wild
+- 🛠️ **Modify it** — build something completely different on top of it
+- 🚀 **Deploy your own version** — the license allows it
+- 🐛 **Open an issue** — if you spot a bug or have a cool idea, I'll read it (eventually, probably, maybe)
+
+**What you can't do:**
+- ❌ Merge code into this repo (PRs will be closed with a thank-you and a gentle "no")
+- ❌ Push to any branch (GitHub already prevents this by default, but just so we're clear)
+
+Think of this repo like a museum — you can look, you can take photos, you can even build your own museum inspired by it. But you can't rearrange the paintings. 🖼️
 
 ---
 
