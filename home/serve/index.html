@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TS Works - Digital Playground</title>
+    <meta name="description" content="A digital lab for building tools, experiments, and ideas.">
+
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Custom Tailwind Config -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'tech-dark': '#0a0a0f',
+                        'tech-darker': '#050508',
+                        'tech-blue': '#3b82f6',
+                        'tech-purple': '#8b5cf6',
+                        'tech-cyan': '#06b6d4',
+                    },
+                    animation: {
+                        'glow': 'glow 2s ease-in-out infinite alternate',
+                        'float': 'float 3s ease-in-out infinite',
+                    },
+                    keyframes: {
+                        glow: {
+                            '0%': { opacity: '0.5' },
+                            '100%': { opacity: '1' },
+                        },
+                        float: {
+                            '0%, 100%': { transform: 'translateY(0px)' },
+                            '50%': { transform: 'translateY(-10px)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Gradient background */
+        .gradient-bg {
+            background: linear-gradient(135deg, #0a0a0f 0%, #1a1a2e 50%, #0a0a0f 100%);
+        }
+
+        /* Glassmorphism effect */
+        .glass {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        /* Glow effect */
+        .glow-effect {
+            box-shadow: 0 0 40px rgba(59, 130, 246, 0.3);
+        }
+
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #0a0a0f;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #3b82f6;
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #2563eb;
+        }
+
+        /* Command palette style badge */
+        .command-palette-badge {
+            background: rgba(30, 32, 40, 0.7);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-top-color: rgba(255, 255, 255, 0.25);
+            border-bottom-color: rgba(255, 255, 255, 0.25);
+            box-shadow: 
+                0 0 0 1px rgba(0, 0, 0, 0.3),
+                0 4px 20px rgba(0, 0, 0, 0.4),
+                inset 0 1px 0 rgba(255, 255, 255, 0.05);
+        }
+
+        /* Keyboard shortcut badge style */
+        .kbd-badge {
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 
+                0 1px 2px rgba(0, 0, 0, 0.2),
+                inset 0 1px 0 rgba(255, 255, 255, 0.05);
+        }
+
+        /* Grid container for footer */
+        .grid-container {
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* Grid box - element that has extending lines */
+        .grid-box {
+            position: relative;
+        }
+
+        /* Horizontal lines - extend full width using viewport units */
+        .grid-box::before,
+        .grid-box::after {
+            content: '';
+            position: absolute;
+            left: -100vw;
+            right: -100vw;
+            height: 0.5px;
+            background: rgba(255, 255, 255, 0.1);
+            pointer-events: none;
+        }
+
+        .grid-box::before {
+            top:15%;
+        }
+
+        .grid-box::after {
+            bottom: 15%;
+        }
+
+        /* Vertical lines - extend full height of container */
+        /* .grid-line-left,
+        .grid-line-right {
+            position: absolute;
+            top: -100vh;
+            bottom: -100vh;
+            width: 1px;
+            background: rgba(255, 255, 255, 0.1);
+            pointer-events: none;
+        }
+
+        .grid-line-left {
+            left: 0;
+        }
+
+        .grid-line-right {
+            right: 0;
+        } */
+    </style>
+</head>
+<body class="gradient-bg text-gray-100 antialiased">
+
+    <!-- Hero Section -->
+    <section id="hero" class="min-h-screen flex items-center justify-center relative overflow-hidden px-4">
+        <!-- Animated background elements -->
+        <div class="absolute inset-0 overflow-hidden pointer-events-none">
+            <div class="absolute top-20 left-10 w-72 h-72 bg-tech-blue rounded-full mix-blend-multiply filter blur-3xl opacity-10 animate-float"></div>
+            <div class="absolute top-40 right-20 w-96 h-96 bg-tech-purple rounded-full mix-blend-multiply filter blur-3xl opacity-10 animate-float" style="animation-delay: 1s;"></div>
+            <div class="absolute bottom-20 left-1/2 w-80 h-80 bg-tech-cyan rounded-full mix-blend-multiply filter blur-3xl opacity-10 animate-float" style="animation-delay: 2s;"></div>
+        </div>
+
+        <div class="max-w-5xl mx-auto text-center relative z-10">
+            <!-- Logo/Badge -->
+            <div class="mb-8 inline-block">
+                <div class="command-palette-badge rounded-full px-6 py-3 inline-flex items-center gap-3">
+                    <div class="w-2 h-2 bg-green-400 rounded-full animate-pulse"></div>
+                    <span class="text-sm font-mono"><span class="text-gray-400">tsworks</span><span class="text-gray-500">.</span><span class="text-gray-300">in</span></span>
+                </div>
+            </div>
+
+            <!-- Main Heading -->
+            <h1 class="text-6xl md:text-8xl font-extrabold mb-6 bg-gradient-to-r from-white via-indigo-200 to-cyan-200 bg-clip-text text-transparent">
+                TS Works
+            </h1>
+
+            <!-- Subtext -->
+            <p class="text-xl md:text-2xl text-gray-400 mb-12 max-w-3xl mx-auto leading-relaxed">
+                A digital lab for building tools, experiments, and ideas.
+            </p>
+
+            <!-- CTA Section with Arrow and Button -->
+            <div class="flex flex-col items-center">
+                <!-- Scroll Indicator -->
+                <div class="animate-bounce">
+                    <svg class="w-6 h-6 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 14l-7 7m0 0l-7-7m7 7V3"/>
+                    </svg>
+                </div>
+
+                <!-- CTA Button -->
+                <a href="#projects" class="command-palette-badge inline-block px-10 py-4 rounded-full text-lg font-semibold hover:shadow-[0_0_40px_rgba(255,255,255,0.35)] transition-all duration-300 hover:scale-105">
+                    <span class="text-gray-300">Enter</span> <span class="text-gray-500">the</span> <span class="text-gray-300">Lab</span>
+                </a>
+            </div>
+        </div>
+    </section>
+
+
+
+    <!-- Projects Section -->
+    <section id="projects" class="py-20 px-4">
+        <div class="max-w-6xl mx-auto">
+            <!-- Section Header -->
+            <div class="text-center mb-16">
+                <h2 class="text-4xl md:text-5xl font-bold mb-4">Projects</h2>
+                <p class="text-gray-400 text-lg">Building in public, one experiment at a time</p>
+            </div>
+
+            <!-- Projects Grid - Empty State -->
+            <div class="command-palette-badge rounded-3xl p-12 md:p-20 text-center">
+                <!-- Icon -->
+                <div class="mb-8 flex justify-center">
+                    <div class="w-20 h-20 bg-gradient-to-br from-tech-blue/20 to-tech-cyan/20 rounded-2xl flex items-center justify-center animate-float">
+                        <svg class="w-10 h-10 text-tech-cyan" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/>
+                        </svg>
+                    </div>
+                </div>
+
+                <h3 class="text-2xl md:text-3xl font-semibold mb-4">🚧 <span class="text-gray-300">Under</span> <span class="text-gray-500">Construction</span></h3>
+                <p class="text-lg">
+                    <span class="text-gray-500">Building</span> <span class="text-gray-300">Projects</span><span class="text-gray-600">.</span>
+                    <span class="text-gray-500">Launching</span> <span class="text-gray-300">Soon</span><span class="text-gray-600">.</span>
+                </p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Subdomain Philosophy Section -->
+    <!-- <section id="philosophy" class="py-20 px-4">
+        <div class="max-w-4xl mx-auto">
+            <div class="glass rounded-3xl p-8 md:p-12 border-l-4 border-tech-cyan">
+                <div class="flex items-start gap-4 mb-6">
+                    <div class="w-12 h-12 bg-gradient-to-br from-tech-cyan to-tech-blue rounded-xl flex items-center justify-center flex-shrink-0">
+                        <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <h2 class="text-3xl md:text-4xl font-bold mb-4">Subdomain Philosophy</h2>
+                        <p class="text-lg md:text-xl text-gray-300 leading-relaxed mb-4">
+                            This domain is my digital lab for web experiments, micro tools, AI projects, and backend systems.
+                            Think of it as a workshop where curiosity meets code—a constellation of independent ideas
+                            and experiments.
+                        </p>
+                        <p class="text-lg md:text-xl text-gray-300 leading-relaxed mb-4">
+                            Each project lives on its own subdomain, like <code class="text-tech-cyan bg-gray-800/50 px-2 py-1 rounded">project.tsworks.in</code>
+                        </p>
+                        <p class="text-gray-400 leading-relaxed">
+                            This approach keeps projects isolated, independent, and easy to deploy. No monolithic apps,
+                            no complex routing—just clean, focused tools that do one thing well. Each subdomain is its
+                            own universe, with its own tech stack, design, and purpose.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section> -->
+
+    <!-- Footer -->
+    <footer class="py-12 px-4 grid-container">
+        <div class="max-w-6xl mx-auto">
+            <div class="grid-box flex flex-col md:flex-row items-center justify-between gap-6">
+                <!-- Brand -->
+                <div class="flex items-center gap-3 px-4 py-2">
+                    <div class="grid-line-left"></div>
+                    <div class="grid-line-right"></div>
+                    <div class="w-8 h-8 bg-gradient-to-br from-tech-blue to-tech-cyan rounded-lg flex items-center justify-center">
+                        <span class="text-white font-bold text-sm">TS</span>
+                    </div>
+                    <span class="text-gray-400">Built by <span class="text-white font-semibold">Thamarai</span></span>
+                </div>
+
+                <!-- Links -->
+                <div class="flex items-center gap-6 px-4 py-2">
+                    <div class="grid-line-left"></div>
+                    <div class="grid-line-right"></div>
+                    <a href="https://github.com/thamarai" target="_blank" rel="noopener noreferrer" class="text-gray-400 hover:text-white transition-colors duration-200 flex items-center gap-2">
+                        <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                            <path fill-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.531 1.032 1.531 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z" clip-rule="evenodd"/>
+                        </svg>
+                        <span>GitHub</span>
+                    </a>
+                    <a href="mailto:hello@tsworks.in" class="text-gray-400 hover:text-white transition-colors duration-200 flex items-center gap-2">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
+                        </svg>
+                        <span>Email</span>
+                    </a>
+                </div>
+            </div>
+
+            <!-- Copyright -->
+            <div class="grid-box mt-8 text-center text-gray-500 text-sm">
+                <p>&copy; 2026 TS Works. Built with Tailwind CSS.</p>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Minimal JS for smooth interactions -->
+    <script>
+        // Smooth scroll to sections
+        document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+            anchor.addEventListener('click', function (e) {
+                e.preventDefault();
+                const target = document.querySelector(this.getAttribute('href'));
+                if (target) {
+                    target.scrollIntoView({
+                        behavior: 'smooth',
+                        block: 'start'
+                    });
+                }
+            });
+        });
+
+        // Add subtle parallax effect to hero background elements
+        window.addEventListener('scroll', () => {
+            const scrolled = window.pageYOffset;
+            const parallaxElements = document.querySelectorAll('.animate-float');
+            parallaxElements.forEach((el, index) => {
+                const speed = 0.5 + (index * 0.1);
+                el.style.transform = `translateY(${scrolled * speed}px)`;
+            });
+        });
+    </script>
+</body>
+</html>
