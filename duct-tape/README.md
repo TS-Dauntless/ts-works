@@ -6,11 +6,22 @@ This folder holds the backend logic, shared utilities, common services, and anyt
 
 Think of it as the nervous system of this monorepo — invisible, critical, and slightly terrifying to refactor.
 
+## What's Inside
+
+```
+duct-tape/
+├── server/          ← The API server (Express + middleware + manifest loader)
+│   └── README.md    ← Full documentation on how to write manifests & handlers
+└── db/              ← Database schema, migrations, and archival scripts
+    └── SCHEMA.md    ← Canonical schema reference (17 tables, DynamoDB, S3)
+```
+
 ## What Belongs Here
 
+- The shared API server (one server to rule them all)
+- Database migrations and schema management
 - Shared utility functions
 - Common backend services
-- Database connectors & shared schemas
 - Anything two or more projects would otherwise copy-paste (we have standards... low ones, but still)
 
 ## Philosophy

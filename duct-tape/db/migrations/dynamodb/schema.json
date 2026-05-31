@@ -1,0 +1,91 @@
+{
+  "tables": {
+    "ts_works_sessions": {
+      "tableName": "ts_works_sessions",
+      "description": "Active user sessions — high-frequency reads, TTL auto-cleanup",
+      "keySchema": {
+        "partitionKey": { "name": "session_id", "type": "S" }
+      },
+      "attributes": {
+        "session_id": { "type": "S", "description": "UUIDv4 session identifier" },
+        "user_id": { "type": "S", "description": "FK to PostgreSQL users.id" },
+        "created_at": { "type": "N", "description": "Epoch milliseconds" },
+        "last_active_at": { "type": "N", "description": "Epoch milliseconds" },
+        "device_info": { "type": "S", "description": "JSON: {browser, os, device}" },
+        "ip_address": { "type": "S", "description": "Client IP" },
+        "is_revoked": { "type": "BOOL", "description": "Session revocation flag" },
+        "ttl": { "type": "N", "description": "TTL epoch seconds for auto-expiry" }
+      },
+      "globalSecondaryIndexes": [
+        {
+          "indexName": "gsi_user_sessions",
+          "partitionKey": { "name": "user_id", "type": "S" },
+          "sortKey": { "name": "created_at", "type": "N" },
+          "projection": "ALL"
+        }
+      ],
+      "ttlAttribute": "ttl",
+      "billingMode": "PAY_PER_REQUEST",
+      "constraints": {
+        "maxSessionsPerUser": 10,
+        "sessionTtlHours": 168
+      }
+    },
+    "ts_works_tokens": {
+      "tableName": "ts_works_tokens",
+      "description": "Auth tokens (refresh, verify, reset) — TTL auto-cleanup",
+      "keySchema": {
+        "partitionKey": { "name": "token_hash", "type": "S" }
+      },
+      "attributes": {
+        "token_hash": { "type": "S", "description": "SHA-256 of the actual token" },
+        "user_id": { "type": "S", "description": "FK to PostgreSQL users.id" },
+        "token_type": { "type": "S", "description": "refresh | verify | reset | access" },
+        "is_revoked": { "type": "BOOL", "description": "Revocation flag" },
+        "metadata": { "type": "S", "description": "JSON metadata" },
+        "created_at": { "type": "N", "description": "Epoch milliseconds" },
+        "ttl": { "type": "N", "description": "TTL epoch seconds for auto-expiry" }
+      },
+      "globalSecondaryIndexes": [
+        {
+          "indexName": "gsi_user_tokens",
+          "partitionKey": { "name": "user_id", "type": "S" },
+          "sortKey": { "name": "token_type", "type": "S" },
+          "projection": "ALL"
+        }
+      ],
+      "ttlAttribute": "ttl",
+      "billingMode": "PAY_PER_REQUEST",
+      "constraints": {
+        "refreshTokenTtlDays": 30,
+        "verifyTokenTtlHours": 24,
+        "resetTokenTtlHours": 1
+      }
+    },
+    "ts_works_rate_limits": {
+      "tableName": "ts_works_rate_limits",
+      "description": "Rate limiting counters — atomic increments, TTL auto-cleanup",
+      "keySchema": {
+        "partitionKey": { "name": "identifier", "type": "S" },
+        "sortKey": { "name": "window_start", "type": "N" }
+      },
+      "attributes": {
+        "identifier": { "type": "S", "description": "Pattern: {type}#{value}#{endpoint_category}" },
+        "window_start": { "type": "N", "description": "Epoch seconds of window start" },
+        "count": { "type": "N", "description": "Request count (atomic increment)" },
+        "window_size_seconds": { "type": "N", "description": "Window duration in seconds" },
+        "limit_max": { "type": "N", "description": "Maximum allowed requests in window" },
+        "ttl": { "type": "N", "description": "TTL = window_start + window_size + 300s buffer" }
+      },
+      "ttlAttribute": "ttl",
+      "billingMode": "PAY_PER_REQUEST",
+      "rateLimitDefaults": {
+        "general_api": { "windowSeconds": 60, "maxRequests": 120 },
+        "auth": { "windowSeconds": 60, "maxRequests": 10 },
+        "password_reset": { "windowSeconds": 3600, "maxRequests": 5 },
+        "email_verification": { "windowSeconds": 3600, "maxRequests": 5 },
+        "file_upload": { "windowSeconds": 60, "maxRequests": 20 }
+      }
+    }
+  }
+}

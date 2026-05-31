@@ -1,0 +1,27 @@
+{
+  "name": "@ts-works/server",
+  "version": "1.0.0",
+  "description": "Core API server for ts-works — secured Express with plugin-based route registration",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "dev": "NODE_ENV=development node index.js",
+    "logs:archive": "node scripts/archive-server-logs.js"
+  },
+  "dependencies": {
+    "express": "^4.21.0",
+    "helmet": "^8.0.0",
+    "cors": "^2.8.5",
+    "compression": "^1.7.4",
+    "cookie-parser": "^1.4.6",
+    "jsonwebtoken": "^9.0.2",
+    "argon2": "^0.41.0",
+    "zod": "^3.23.0",
+    "pg": "^8.13.0",
+    "@aws-sdk/client-s3": "^3.600.0",
+    "pino": "^9.3.0",
+    "pino-pretty": "^11.2.0",
+    "uuid": "^10.0.0",
+    "chokidar": "^4.0.0"
+  }
+}

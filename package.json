@@ -1,0 +1,22 @@
+{
+  "name": "ts-works",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ts-works monorepo",
+  "workspaces": [
+    "duct-tape/server",
+    "duct-tape/db",
+    "mothership",
+    "ships/*",
+    "lab-rats/*"
+  ],
+  "scripts": {
+    "server": "node duct-tape/server/index.js",
+    "server:dev": "NODE_ENV=development node duct-tape/server/index.js",
+    "test": "node tests/server.test.js",
+    "test:server": "node tests/server.test.js"
+  },
+  "dependencies": {
+    "zod": "^3.23.0"
+  }
+}
