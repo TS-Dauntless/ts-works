@@ -13,7 +13,10 @@ duct-tape/
 ├── server/          ← The API server (Express + middleware + manifest loader)
 │   └── README.md    ← Full documentation on how to write manifests & handlers
 └── db/              ← Database schema, migrations, and archival scripts
-    └── SCHEMA.md    ← Canonical schema reference (17 tables, DynamoDB, S3)
+    ├── SCHEMA.md    ← Canonical schema reference (17 tables, DynamoDB, S3)
+    ├── migrator.js  ← Multi-source migration tool (up/down/status/create)
+    └── migrations/
+        └── postgres/ ← Baseline (core) migrations (V001–V011+)
 ```
 
 ## What Belongs Here

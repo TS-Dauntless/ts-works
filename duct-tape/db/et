@@ -1,0 +1,14 @@
+                                  Table "public.schema_migrations"
+      Column       |           Type           | Collation | Nullable |            Default            
+-------------------+--------------------------+-----------+----------+-------------------------------
+ version           | integer                  |           | not null | 
+ name              | character varying(256)   |           | not null | 
+ applied_at        | timestamp with time zone |           | not null | now()
+ checksum          | character varying(64)    |           | not null | 
+ execution_time_ms | integer                  |           |          | 
+ source            | character varying(32)    |           | not null | 'baseline'::character varying
+ source_name       | character varying(128)   |           | not null | 'core'::character varying
+Indexes:
+    "schema_migrations_pkey" PRIMARY KEY, btree (source, source_name, version)
+    "idx_schema_migrations_source" btree (source, source_name)
+

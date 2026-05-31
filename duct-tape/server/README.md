@@ -234,6 +234,189 @@ exports.getWidget = async (ctx) => {
 
 In development, lab-rat files are watched via chokidar. Edit a handler, save, hit the endpoint again — no restart needed. Ships and mothership require a server restart.
 
+---
+
+## 🔌 WebSocket Support
+
+The server supports WebSocket connections using the same manifest-based pattern as REST. Declare `channels` in your manifest alongside `routes`, and the server handles upgrade authentication, connection management, heartbeat, rate limiting, and rooms/pub-sub.
+
+### WebSocket Architecture
+
+```
+              ┌─────────────────────────────────────────────────────┐
+              │                   HTTP Server                        │
+              │                                                     │
+  ws://host → │  [Upgrade] → [Auth (JWT)] → [ws-builder routing]   │
+              │                      ↓                              │
+              │          ┌───────────┼───────────┐                  │
+              │          ↓           ↓           ↓                  │
+              │     /ws/baseline  /ws/*      /ws/lab/*               │
+              │                      ↓                              │
+              │    onConnect → onMessage → onClose                   │
+              │          ↓                                          │
+              │    [WsManager: heartbeat, rooms, broadcast]          │
+              └─────────────────────────────────────────────────────┘
+```
+
+### Declaring WebSocket Channels
+
+Add a `channels` array to any manifest:
+
+```js
+// your-project/api/manifest.js
+module.exports = {
+  name: 'my-project',
+  version: '1.0.0',
+  enabled: true,
+
+  routes: [ /* existing REST routes */ ],
+
+  channels: [
+    {
+      path: '/updates',              // WS URL: ws://host/ws/{name}/updates
+      auth: 'authenticated',         // 'public' | 'authenticated' | 'admin'
+      rateLimit: 'general',          // Messages per window (same tiers as REST)
+      handler: {
+        onConnect: handlers.wsConnect,   // (ctx) => void
+        onMessage: handlers.wsMessage,   // (ctx, message) => void
+        onClose: handlers.wsClose,       // (ctx, code, reason) => void
+      },
+    },
+  ],
+};
+```
+
+### WebSocket URL Prefixes
+
+| Source | WS URL Pattern |
+|--------|----------------|
+| Baseline | `ws://host/ws/baseline/{path}` |
+| Mothership | `ws://host/ws/mothership/{path}` |
+| Ships | `ws://host/ws/{ship-name}/{path}` |
+| Lab Rats | `ws://host/ws/lab/{rat-name}/{path}` |
+
+### The WebSocket ctx Object
+
+Handlers get a context object that mirrors the REST pattern:
+
+```js
+exports.wsConnect = async (ctx) => {
+  ctx.connectionId  // Unique connection ID
+  ctx.user          // { id, email, username, roles } or null (if public)
+  ctx.ip            // Client IP
+  ctx.headers       // Upgrade request headers
+  ctx.ws            // WebSocket methods
+  ctx.ws.send(data) // Send to this client (auto JSON.stringify)
+  ctx.ws.close()    // Close this connection
+  ctx.room          // Room/pub-sub utilities
+  ctx.room.join(name)              // Join a room
+  ctx.room.leave(name)             // Leave a room
+  ctx.room.broadcast(name, data)   // Send to all in room (except self)
+  ctx.room.size(name)              // Get room member count
+  ctx.db            // DatabaseClient instance
+  ctx.log           // Scoped Pino logger
+};
+```
+
+### Writing WebSocket Handlers
+
+```js
+// your-project/api/ws-handlers.js
+'use strict';
+
+exports.wsConnect = async (ctx) => {
+  ctx.log.info('Client connected');
+  ctx.room.join(`user:${ctx.user.id}`);
+  ctx.ws.send({ type: 'welcome', payload: { connectionId: ctx.connectionId } });
+};
+
+exports.wsMessage = async (ctx, message) => {
+  // message is auto-parsed from JSON if valid, otherwise raw string
+  switch (message.type) {
+    case 'ping':
+      ctx.ws.send({ type: 'pong', payload: { time: Date.now() } });
+      break;
+
+    case 'join-room':
+      ctx.room.join(message.payload.room);
+      ctx.ws.send({ type: 'joined', payload: { room: message.payload.room } });
+      break;
+
+    case 'broadcast':
+      ctx.room.broadcast(message.payload.room, {
+        type: 'message',
+        payload: { from: ctx.user.username, text: message.payload.text },
+      });
+      break;
+
+    default:
+      ctx.ws.send({ type: 'error', payload: { message: 'Unknown message type' } });
+  }
+};
+
+exports.wsClose = async (ctx, code, reason) => {
+  ctx.log.info({ code, reason }, 'Client disconnected');
+};
+```
+
+### Authentication for WebSocket
+
+Since browsers can't send custom headers on WebSocket connections, auth tokens are accepted from:
+
+1. **Query string** (recommended for browser clients): `ws://host/ws/path?token=JWT`
+2. **Cookie** (automatic if using same domain): session cookie is read from upgrade request
+3. **Sec-WebSocket-Protocol header** (fallback): send as `auth_YOUR_JWT_TOKEN`
+
+```js
+// Browser client example
+const ws = new WebSocket(`ws://localhost:3000/ws/my-ship/updates?token=${accessToken}`);
+
+ws.onopen = () => console.log('Connected');
+ws.onmessage = (e) => console.log('Got:', JSON.parse(e.data));
+ws.send(JSON.stringify({ type: 'ping' }));
+```
+
+### Message Format Convention
+
+Messages should follow this envelope:
+
+```json
+// Client → Server
+{ "type": "action-name", "payload": { ... } }
+
+// Server → Client
+{ "type": "response-type", "payload": { ... } }
+
+// Error
+{ "type": "error", "payload": { "message": "Rate limit exceeded" } }
+```
+
+### Rate Limiting (Messages)
+
+WebSocket messages are rate-limited per connection using the same tier system as REST:
+- `general`: 120 messages per 60s
+- `lab`: 60 messages per 60s
+- `auth`: 10 messages per 60s
+
+When exceeded, the client receives an error message (connection stays open).
+
+### Heartbeat
+
+The server pings all connections every 30 seconds. Connections that don't respond with a pong are terminated. This is automatic — no handler code needed.
+
+### Health Check
+
+The `/health` endpoint includes WebSocket stats:
+
+```json
+{
+  "status": "ok",
+  "ws": { "connections": 5, "rooms": 2, "channels": 3, "roomDetails": { "chat:general": 3 } }
+}
+```
+
+---
+
 ## Logging
 
 Every handler gets `ctx.log` — a scoped Pino logger that includes:
@@ -286,17 +469,18 @@ const newUser = await ctx.db.transaction(async (client) => {
 
 ```
 duct-tape/server/
-├── index.js              # Entry point + graceful shutdown
-├── app.js                # Express factory + manifest mounting
+├── index.js              # Entry point + graceful shutdown + WS upgrade
+├── app.js                # Express factory + manifest mounting + WS channel registration
 ├── config.js             # Centralized config with prod validation
 ├── baseline/             # Core auth + user routes
 │   ├── manifest.js
 │   ├── schemas.js
 │   ├── auth.handlers.js
 │   └── users.handlers.js
-├── loader/               # Manifest discovery + route building
+├── loader/               # Manifest discovery + route/WS building
 │   ├── manifest-loader.js
-│   └── route-builder.js
+│   ├── route-builder.js
+│   └── ws-builder.js     # WebSocket channel registration + upgrade routing
 ├── middleware/           # Security middleware stack
 │   ├── auth.js
 │   ├── audit.js
@@ -304,11 +488,13 @@ duct-tape/server/
 │   ├── error-handler.js
 │   ├── helmet.js
 │   ├── rate-limiter.js
-│   └── validate.js
+│   ├── validate.js
+│   └── ws-auth.js        # WebSocket upgrade authentication
 ├── utils/                # Shared utilities
 │   ├── db.js
 │   ├── logger.js
-│   └── response.js
+│   ├── response.js
+│   └── ws-manager.js     # Connection registry, heartbeat, rooms
 └── scripts/              # Maintenance scripts
     └── archive-server-logs.js
 ```

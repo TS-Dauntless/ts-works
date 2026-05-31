@@ -1,0 +1,54 @@
+@import "tailwindcss";
+
+@theme {
+  --color-oc-bg: #0f0f17;
+  --color-oc-surface: #1a1a2e;
+  --color-oc-border: #2a2a3e;
+  --color-oc-accent: #6366f1;
+  --color-oc-accent-light: #818cf8;
+  --color-oc-success: #10b981;
+  --color-oc-warning: #f59e0b;
+  --color-oc-danger: #ef4444;
+  --color-oc-info: #06b6d4;
+  --color-oc-muted: #64748b;
+}
+
+body {
+  background-color: #0f0f17;
+  color: #e2e8f0;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+}
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: #0f0f17; }
+::-webkit-scrollbar-thumb { background: #6366f1; border-radius: 3px; }
+
+/* Kanban column drop highlight */
+.kanban-drop-active {
+  background: rgba(99, 102, 241, 0.08);
+  border-color: rgba(99, 102, 241, 0.4);
+}
+
+/* Glass card */
+.glass-card {
+  background: rgba(26, 26, 46, 0.7);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(99, 102, 241, 0.15);
+  border-radius: 0.75rem;
+}
+
+/* Task card hover */
+.task-card {
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.task-card:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.15);
+}
+
+/* Priority badge colors */
+.priority-low { color: #64748b; }
+.priority-medium { color: #f59e0b; }
+.priority-high { color: #f97316; }
+.priority-critical { color: #ef4444; }

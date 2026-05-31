@@ -107,6 +107,120 @@ The [duct-tape server](../duct-tape/server/README.md) handles all of that. You j
 
 ---
 
+## 🗄️ Database Migrations
+
+The mothership has its own migration directory for database schema changes specific to mothership functionality.
+
+### Directory Structure
+
+```
+mothership/
+└── db/
+    └── migrations/
+        └── postgres/
+            ├── V001__description.sql
+            └── V001__description.down.sql
+```
+
+### Creating a Migration
+
+```bash
+cd duct-tape/db
+node migrator.js create "add dashboard stats" --source=mothership --name=mothership
+```
+
+This creates:
+- `mothership/db/migrations/postgres/V001__add_dashboard_stats.sql` (up)
+- `mothership/db/migrations/postgres/V001__add_dashboard_stats.down.sql` (down)
+
+### Running Migrations
+
+```bash
+# Apply all pending (all sources, in execution order)
+DB_PASSWORD='...' node duct-tape/db/migrator.js up
+
+# Apply only mothership migrations
+DB_PASSWORD='...' node duct-tape/db/migrator.js up --source=mothership --name=mothership
+
+# Rollback last mothership migration
+DB_PASSWORD='...' node duct-tape/db/migrator.js down --source=mothership --name=mothership
+
+# Check status
+DB_PASSWORD='...' node duct-tape/db/migrator.js status --source=mothership
+```
+
+### Execution Order
+
+Mothership migrations run **after** baseline (core schema) and **before** ships/lab-rats. This means mothership can depend on core tables but not on any ship or lab-rat tables.
+
+---
+
+## 🔌 WebSocket Channels
+
+The mothership can declare WebSocket channels alongside REST routes in its manifest.
+
+### Adding Channels to the Manifest
+
+```js
+// mothership/api/manifest.js
+const wsHandlers = require('./handlers/ws.handlers');
+
+module.exports = {
+  name: 'mothership',
+  version: '1.0.0',
+  enabled: true,
+
+  routes: [ /* existing REST routes */ ],
+
+  channels: [
+    {
+      path: '/notifications',       // ws://host/ws/mothership/notifications
+      auth: 'authenticated',
+      rateLimit: 'general',
+      handler: {
+        onConnect: wsHandlers.onConnect,
+        onMessage: wsHandlers.onMessage,
+        onClose: wsHandlers.onClose,
+      },
+    },
+  ],
+};
+```
+
+### WebSocket URL
+
+All mothership WS channels are accessible at: **`ws://host/ws/mothership/{path}`**
+
+| Channel Path | Full WebSocket URL |
+|---|---|
+| `/notifications` | `ws://host/ws/mothership/notifications` |
+| `/live` | `ws://host/ws/mothership/live` |
+
+### Handler Example
+
+```js
+// mothership/api/handlers/ws.handlers.js
+'use strict';
+
+exports.onConnect = async (ctx) => {
+  ctx.room.join(`user:${ctx.user.id}`);
+  ctx.ws.send({ type: 'connected', payload: { userId: ctx.user.id } });
+};
+
+exports.onMessage = async (ctx, message) => {
+  // message is auto-parsed JSON or raw string
+  ctx.log.info({ type: message.type }, 'WS message received');
+};
+
+exports.onClose = async (ctx, code, reason) => {
+  ctx.log.info({ code }, 'WS disconnected');
+};
+```
+
+See the [server WebSocket docs](../duct-tape/server/README.md#-websocket-support) for the full `ctx` API (rooms, broadcast, rate limiting, auth).
+
+---
+
 *Part of the [ts-works](../README.md) monorepo — the sun at the center of the solar system.*
 
 *Part of the [ts-works](../README.md) monorepo — where side projects come to live.*

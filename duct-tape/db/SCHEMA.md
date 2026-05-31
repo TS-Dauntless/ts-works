@@ -8,6 +8,8 @@
 
 | Version | Date       | Author | Summary                              |
 |---------|------------|--------|--------------------------------------|
+| 1.3.0   | 2026-05-31 | System | Switch all PKs from UUIDv4 to UUIDv7 (time-sortable) via pg_uuidv7 |
+| 1.2.0   | 2026-05-31 | System | Multi-source migrations (baseline, mothership, ships, lab-rats) |
 | 1.1.0   | 2026-05-31 | System | Add website origin tracking, user_website_activity table, audit archival script |
 | 1.0.0   | 2026-05-31 | System | Initial schema — Users, Auth, Sessions, Tokens, Rate Limiting, Audit |
 
@@ -16,7 +18,7 @@
 ## Conventions
 
 - **Naming**: `snake_case` for all tables, columns, and indexes.
-- **Primary Keys**: UUIDv4 stored as `UUID` type. Column named `id`.
+- **Primary Keys**: UUIDv7 stored as `UUID` type. Column named `id`. Generated via `uuid_generate_v7()` (time-sortable, monotonic).
 - **Timestamps**: All tables include `created_at` and `updated_at` (`TIMESTAMPTZ`, default `NOW()`).
 - **Soft Deletes**: All tables include `deleted_at` (`TIMESTAMPTZ`, nullable). `NULL` = active.
 - **Indexes**: Prefixed with `idx_{table}_{column(s)}`.
@@ -31,6 +33,7 @@
 | Decision | Choice | Rationale |
 |----------|--------|-----------|
 | Primary DB | PostgreSQL 16.x | ACID, relations, complex queries |
+| UUID Version | v7 (pg_uuidv7) | Time-sortable, natural ordering, index-friendly |
 | Offload DB | DynamoDB | High-freq lookups, TTL auto-cleanup |
 | Soft Deletes | Everywhere | No data loss, audit compliance |
 | OAuth Tokens | PostgreSQL (encrypted) | Infrequent access, needs relations |
@@ -48,7 +51,7 @@
 #### `users`
 | Column | Type | Constraints | Notes |
 |--------|------|-------------|-------|
-| id | UUID | PK, DEFAULT gen_random_uuid() | |
+| id | UUID | PK, DEFAULT uuid_generate_v7() | |
 | email | VARCHAR(320) | NOT NULL, UNIQUE | RFC 5321 max |
 | username | VARCHAR(64) | NOT NULL, UNIQUE | |
 | status | enum_user_status | NOT NULL, DEFAULT 'pending' | pending/active/suspended/deactivated |
@@ -270,11 +273,28 @@
 #### `schema_migrations`
 | Column | Type | Constraints | Notes |
 |--------|------|-------------|-------|
-| version | INTEGER | PK | Migration version number |
+| source | VARCHAR(32) | PK, NOT NULL | Migration source: baseline, mothership, ships, lab-rats |
+| source_name | VARCHAR(128) | PK, NOT NULL | Source identifier: core, mothership, {ship-name}, {rat-name} |
+| version | INTEGER | PK, NOT NULL | Migration version number (scoped per source+name) |
 | name | VARCHAR(256) | NOT NULL | Migration description |
 | applied_at | TIMESTAMPTZ | NOT NULL, DEFAULT NOW() | |
 | checksum | VARCHAR(64) | NOT NULL | SHA-256 of migration file |
 | execution_time_ms | INTEGER | NULL | |
+
+- **Primary Key**: `(source, source_name, version)` — composite, allowing independent version sequences per source.
+- **Index**: `idx_schema_migrations_source` on `(source, source_name)` for fast lookups.
+
+**Migration Sources & Directories**:
+| Source | source_name | Directory |
+|--------|-------------|-----------|
+| baseline | core | `duct-tape/db/migrations/postgres/` |
+| mothership | mothership | `mothership/db/migrations/postgres/` |
+| ships | {ship-name} | `ships/{name}/db/migrations/postgres/` |
+| lab-rats | {rat-name} | `lab-rats/{name}/db/migrations/postgres/` |
+
+**Execution Order**: baseline/core → mothership → ships (alphabetical) → lab-rats (alphabetical)
+
+**Ships Graduation**: When migrating a ship, the migrator checks if a lab-rat with the same name exists (graduated from lab-rats → ships). If neither a lab-rat folder nor applied lab-rat migrations exist, an orphan warning is shown.
 
 ---
 

@@ -12,6 +12,7 @@ const corsMiddleware = require('./middleware/cors');
 const errorHandler = require('./middleware/error-handler');
 const { discoverManifests, watchLabManifests } = require('./loader/manifest-loader');
 const { buildRouter, getBasePrefix } = require('./loader/route-builder');
+const { buildWsChannels, clearChannels } = require('./loader/ws-builder');
 
 /**
  * Create and configure the Express application.
@@ -84,7 +85,14 @@ function createApp() {
 
   // === Health Check (no auth, no rate limit) ===
   app.get('/health', (req, res) => {
-    res.json({ status: 'ok', timestamp: new Date().toISOString(), version: '1.0.0' });
+    const wsManager = require('./utils/ws-manager');
+    const { getChannelCount } = require('./loader/ws-builder');
+    res.json({
+      status: 'ok',
+      timestamp: new Date().toISOString(),
+      version: '1.0.0',
+      ws: { ...wsManager.stats(), channels: getChannelCount() },
+    });
   });
 
   // === Baseline Routes (core auth + user management) ===
@@ -133,6 +141,9 @@ function mountBaseline(app) {
       version: manifest._version,
     }, 'Baseline mounted');
   }
+
+  // Register WebSocket channels (if any)
+  buildWsChannels(manifest);
 }
 
 /**
@@ -158,6 +169,9 @@ function mountManifests(app) {
       routes: manifest.routes.length,
       version: manifest._version,
     }, 'Manifest mounted');
+
+    // Register WebSocket channels (if any)
+    buildWsChannels(manifest);
   }
 
   // In development, watch lab-rats for hot-reload
@@ -180,6 +194,9 @@ function setupHotReload(app, rootDir) {
       return true;
     });
 
+    // Clear lab WS channels and re-register
+    clearChannels('lab');
+
     // Re-discover and mount lab manifests only
     const manifests = discoverManifests(rootDir).filter(m => m._type === 'lab');
     for (const manifest of manifests) {
@@ -194,6 +211,9 @@ function setupHotReload(app, rootDir) {
       // Move the newly added layer to before 404
       const newLayer = stack.pop();
       stack.splice(insertIdx, 0, newLayer);
+
+      // Re-register WS channels
+      buildWsChannels(manifest);
 
       logger.info({ name: manifest.name, prefix }, '🔄 Lab manifest reloaded');
     }

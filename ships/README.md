@@ -157,7 +157,8 @@ All ship routes mount at **`/api/{ship-name}/`**:
 
 | Feature | Lab Rats | Ships |
 |---------|----------|-------|
-| URL prefix | `/lab/{name}/` | `/api/{name}/` |
+| REST URL prefix | `/lab/{name}/` | `/api/{name}/` |
+| WS URL prefix | `/ws/lab/{name}/` | `/ws/{name}/` |
 | Hot reload | ✅ Yes (dev) | ❌ No |
 | Rate limit default | `lab` (60/min) | `general` (120/min) |
 | Expected stability | "LOL" | "Mostly works" |
@@ -179,6 +180,146 @@ mv lab-rats/my-experiment ships/my-experiment
 # 2. That's it. Routes change from /lab/... to /api/...
 # 3. Restart server. Celebrate. 🎉
 ```
+
+> **Database migrations**: If your lab-rat had migrations in `lab-rats/{name}/db/migrations/postgres/`, they stay applied in the DB under `source=lab-rats`. New migrations go in `ships/{name}/db/migrations/postgres/` and are tracked under `source=ships`. The migrator detects this graduation automatically.
+
+---
+
+## � WebSocket Channels
+
+Ships can declare real-time WebSocket channels alongside REST routes.
+
+### Adding Channels
+
+```js
+// ships/my-ship/api/manifest.js
+const wsHandlers = require('./handlers/ws.handlers');
+
+module.exports = {
+  name: 'my-ship',
+  version: '1.0.0',
+  enabled: true,
+
+  routes: [ /* REST routes */ ],
+
+  channels: [
+    {
+      path: '/live',                 // ws://host/ws/my-ship/live
+      auth: 'authenticated',
+      rateLimit: 'general',
+      handler: {
+        onConnect: wsHandlers.onConnect,
+        onMessage: wsHandlers.onMessage,
+        onClose: wsHandlers.onClose,
+      },
+    },
+  ],
+};
+```
+
+### WebSocket URL
+
+Ship WS channels mount at: **`ws://host/ws/{ship-name}/{path}`**
+
+### Handler Example
+
+```js
+// ships/my-ship/api/handlers/ws.handlers.js
+'use strict';
+
+exports.onConnect = async (ctx) => {
+  ctx.log.info('Client connected to ship');
+  ctx.room.join('ship:my-ship:lobby');
+  ctx.ws.send({ type: 'welcome', payload: { ship: 'my-ship' } });
+};
+
+exports.onMessage = async (ctx, message) => {
+  if (message.type === 'chat') {
+    ctx.room.broadcast('ship:my-ship:lobby', {
+      type: 'chat',
+      payload: { from: ctx.user.username, text: message.payload.text },
+    });
+  }
+};
+
+exports.onClose = async (ctx, code, reason) => {
+  ctx.log.info({ code }, 'Client disconnected');
+};
+```
+
+### What You Get (same as REST)
+
+- ✅ JWT auth on upgrade (query string, cookie, or protocol header)
+- ✅ Rate limiting per connection (message flooding protection)
+- ✅ Heartbeat (dead connections auto-cleaned every 30s)
+- ✅ Rooms/pub-sub (`ctx.room.join`, `ctx.room.broadcast`)
+- ✅ Scoped logging (`ctx.log`)
+- ✅ Database access (`ctx.db`)
+
+See the [server WebSocket docs](../duct-tape/server/README.md#-websocket-support) for the full API.
+
+---
+
+## �🗄️ Database Migrations
+
+Each ship can have its own database migrations, independent from the core schema and other ships.
+
+### Directory Structure
+
+```
+ships/
+└── my-ship/
+    ├── api/
+    │   └── ...
+    └── db/
+        └── migrations/
+            └── postgres/
+                ├── V001__create_items_table.sql
+                ├── V001__create_items_table.down.sql
+                ├── V002__add_item_tags.sql
+                └── V002__add_item_tags.down.sql
+```
+
+### Creating a Migration
+
+```bash
+cd duct-tape/db
+node migrator.js create "create items table" --source=ships --name=my-ship
+```
+
+### Running Migrations
+
+```bash
+# Apply all pending (all sources, in execution order)
+DB_PASSWORD='...' node duct-tape/db/migrator.js up
+
+# Apply only my-ship migrations
+DB_PASSWORD='...' node duct-tape/db/migrator.js up --source=ships --name=my-ship
+
+# Rollback last migration for my-ship
+DB_PASSWORD='...' node duct-tape/db/migrator.js down --source=ships --name=my-ship
+
+# Rollback to specific version
+DB_PASSWORD='...' node duct-tape/db/migrator.js down --source=ships --name=my-ship --target=1
+
+# Check status for all ships
+DB_PASSWORD='...' node duct-tape/db/migrator.js status --source=ships
+```
+
+### Execution Order
+
+Ship migrations run **after** baseline + mothership and **before** lab-rats. Ships are processed alphabetically. Each ship has its own independent version sequence (V001, V002, ...).
+
+### Graduation Detection
+
+When running migrations for a ship, the migrator automatically checks:
+1. Does a `lab-rats/{ship-name}/` folder exist? → Shows "graduated from lab-rats" notice
+2. Does `lab-rats/{ship-name}` have applied migrations in the DB? → Same notice
+3. Neither exists? → Shows orphan warning (ship never went through lab-rats)
+
+This is informational only — it doesn't block migration execution.
+
+---
 
 ## Deployment
 

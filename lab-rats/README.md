@@ -167,7 +167,167 @@ When your experiment is ready for production:
 1. Move the folder from `lab-rats/` to `ships/`
 2. Update the manifest `name` if needed
 3. Routes change from `/lab/{name}/...` to `/api/{name}/...`
-4. You lose hot-reload but gain credibility
+4. WS channels change from `ws://host/ws/lab/{name}/...` to `ws://host/ws/{name}/...`
+5. You lose hot-reload but gain credibility
+6. Database migrations stay applied under `source=lab-rats`; new ones go in `ships/{name}/db/migrations/postgres/`
+
+---
+
+## 🔌 WebSocket Channels
+
+Lab-rats get full WebSocket support with hot-reload. Declare channels alongside routes and experiment with real-time features.
+
+### Adding Channels
+
+```js
+// lab-rats/my-experiment/api/manifest.js
+const wsHandlers = require('./ws-handlers');
+
+module.exports = {
+  name: 'my-experiment',
+  version: '0.1.0',
+  enabled: true,
+
+  routes: [ /* REST routes */ ],
+
+  channels: [
+    {
+      path: '/stream',               // ws://host/ws/lab/my-experiment/stream
+      auth: 'authenticated',
+      rateLimit: 'lab',              // 60 messages/min
+      handler: {
+        onConnect: wsHandlers.onConnect,
+        onMessage: wsHandlers.onMessage,
+        onClose: wsHandlers.onClose,
+      },
+    },
+    {
+      path: '/public-feed',
+      auth: 'public',                // No auth needed
+      rateLimit: 'lab',
+      handler: {
+        onConnect: wsHandlers.feedConnect,
+        onMessage: wsHandlers.feedMessage,
+      },
+    },
+  ],
+};
+```
+
+### WebSocket URL
+
+Lab-rat WS channels mount at: **`ws://host/ws/lab/{experiment-name}/{path}`**
+
+| Channel Path | Full WebSocket URL |
+|---|---|
+| `/stream` | `ws://host/ws/lab/my-experiment/stream` |
+| `/public-feed` | `ws://host/ws/lab/my-experiment/public-feed` |
+
+### Handler Example
+
+```js
+// lab-rats/my-experiment/api/ws-handlers.js
+'use strict';
+
+exports.onConnect = async (ctx) => {
+  ctx.log.info('Experiment client connected');
+  ctx.ws.send({ type: 'hello', payload: { experiment: 'my-experiment' } });
+};
+
+exports.onMessage = async (ctx, message) => {
+  // Echo back for testing
+  ctx.ws.send({ type: 'echo', payload: message });
+};
+
+exports.onClose = async (ctx, code, reason) => {
+  ctx.log.info({ code }, 'Client left the experiment');
+};
+```
+
+### Hot Reload 🔥
+
+WebSocket handlers in lab-rats are hot-reloaded too. When you edit a handler file:
+1. Existing connections receive a close with code `1012` (Service Restart)
+2. New connections use the updated handlers
+3. No server restart needed
+
+### Browser Client
+
+```js
+const ws = new WebSocket('ws://localhost:3000/ws/lab/my-experiment/stream?token=YOUR_JWT');
+ws.onmessage = (e) => console.log(JSON.parse(e.data));
+ws.send(JSON.stringify({ type: 'ping' }));
+```
+
+See the [server WebSocket docs](../duct-tape/server/README.md#-websocket-support) for the full `ctx` API.
+
+---
+
+## 🗄️ Database Migrations
+
+Lab-rats can have their own database migrations for experiment-specific tables.
+
+### Directory Structure
+
+```
+lab-rats/
+└── my-experiment/
+    ├── api/
+    │   └── ...
+    └── db/
+        └── migrations/
+            └── postgres/
+                ├── V001__create_experiment_table.sql
+                └── V001__create_experiment_table.down.sql
+```
+
+### Creating a Migration
+
+```bash
+cd duct-tape/db
+node migrator.js create "create experiment table" --source=lab-rats --name=my-experiment
+```
+
+### Running Migrations
+
+```bash
+# Apply all pending (all sources, in execution order)
+DB_PASSWORD='...' node duct-tape/db/migrator.js up
+
+# Apply only my-experiment migrations
+DB_PASSWORD='...' node duct-tape/db/migrator.js up --source=lab-rats --name=my-experiment
+
+# Rollback last migration
+DB_PASSWORD='...' node duct-tape/db/migrator.js down --source=lab-rats --name=my-experiment
+
+# Check status for all lab-rats
+DB_PASSWORD='...' node duct-tape/db/migrator.js status --source=lab-rats
+```
+
+### Execution Order
+
+Lab-rat migrations run **last** — after baseline, mothership, and ships. Lab-rats are processed alphabetically. Each experiment has its own independent version sequence.
+
+### What Happens on Graduation?
+
+When you move a lab-rat to `ships/`:
+- Applied migrations remain in the DB under `source=lab-rats, source_name=my-experiment`
+- The migrator won't try to re-apply them
+- New migrations should be created under `ships/{name}/db/migrations/postgres/`
+- The migrator will show a "graduated from lab-rats" notice when running ship migrations
+
+### Cleanup (Optional)
+
+If you want to drop experiment tables after deleting a lab-rat:
+
+```bash
+# Rollback all migrations for the deleted experiment
+DB_PASSWORD='...' node duct-tape/db/migrator.js down --source=lab-rats --name=my-experiment --target=0
+```
+
+Without this, the migrator's `status` command will flag them as orphaned migrations.
+
+---
 
 ## Survival Rate
 
